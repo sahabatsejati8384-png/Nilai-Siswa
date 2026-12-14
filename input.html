@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Input Nilai</title>
+<link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+<main>
+<h1>Input Nilai</h1>
+<form id="login">
+<input id="sandi" type="password" placeholder="Sandi" autocomplete="current-password" required>
+<button>Masuk</button>
+<p id="galat"></p>
+</form>
+<div id="isi" hidden>
+<form id="form">
+<input id="nama" placeholder="Nama siswa" required maxlength="80">
+<input id="kelas" placeholder="Kelas" required maxlength="20">
+<input id="mapel" placeholder="Mata pelajaran" required maxlength="40">
+<div class="tiga" id="ph"></div>
+<button>Simpan nilai</button>
+</form>
+<p id="pesan" role="status"></p>
+<button id="keluar" type="button">Keluar</button>
+</div>
+</main>
+<script type="module">
+import { $, PH, db, doc, setDoc, serverTimestamp, masuk } from "./app.js";
+$("ph").innerHTML = PH.map(i => `<input id="ph${i}" type="number" min="0" max="100" step="any" placeholder="PH${i}">`).join("");
+masuk(() => {});
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const v = id => $(id).value.trim();
+  const data = { nama: v("nama"), kelas: v("kelas"), mapel: v("mapel") };
+  const id = encodeURIComponent([data.nama, data.kelas, data.mapel].join("|").toLowerCase().replace(/ +/g, " "));
+  for (const i of PH) if (v("ph" + i) !== "") data["ph" + i] = Number(v("ph" + i));
+  if (Object.keys(data).length === 3) { $("pesan").textContent = "Isi minimal satu nilai PH."; return; }
+  data.waktu = serverTimestamp();
+  $("pesan").textContent = "Menyimpan…";
+  try {
+    await setDoc(doc(db, "nilai", id), data, { merge: true });
+    $("pesan").textContent = "Nilai " + data.nama + " tersimpan.";
+    for (const k of ["nama", ...PH.map(i => "ph" + i)]) $(k).value = "";
+  } catch { $("pesan").textContent = "Gagal menyimpan. Periksa aturan Firestore dan internet."; }
+};
+</script>
+</body>
+</html>

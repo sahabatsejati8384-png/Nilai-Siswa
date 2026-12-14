@@ -1,0 +1,9 @@
+body{margin:0;background:#eef3ef;color:#173027;font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+input,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin-bottom:10px;border:1px solid #c5d4cc;border-radius:8px;background:#fff;color:#173027}
+button{background:#176b4d;color:#fff;font-weight:600}
+.tiga{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+ul{list-style:none;padding:0}
+li{background:#fff;border-left:5px solid #176b4d;border-radius:6px;padding:10px;margin-bottom:8px;overflow-wrap:anywhere}
+li button{width:auto;margin:6px 0 0;background:#a8322a}
+[hidden]{display:none!important}

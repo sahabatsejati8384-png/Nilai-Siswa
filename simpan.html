@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penyimpanan Nilai</title>
+<link rel="stylesheet" href="gaya.css">
+</head>
+<body>
+<main>
+<h1>Penyimpanan Nilai</h1>
+<form id="login">
+<input id="sandi" type="password" placeholder="Sandi" autocomplete="current-password" required>
+<button>Masuk</button>
+<p id="galat"></p>
+</form>
+<div id="isi" hidden>
+<button id="unduh" type="button">Unduh Excel</button>
+<input id="cari" type="search" placeholder="Cari nama, kelas, atau mapel">
+<ul id="daftar"></ul>
+<p id="pesan" role="status"></p>
+<button id="keluar" type="button">Keluar</button>
+</div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script type="module">
+import { $, PH, db, collection, onSnapshot, deleteDoc, masuk } from "./app.js";
+let data = [];
+const rata = d => { const n = PH.map(i => d["ph" + i]).filter(x => typeof x === "number"); return n.length ? Math.round(n.reduce((a, b) => a + b, 0) / n.length * 10) / 10 : ""; };
+const predikat = n => n === "" ? "" : n >= 85 ? "A" : n >= 75 ? "B" : n >= 65 ? "C" : "D";
+function tampil() {
+  const q = $("cari").value.toLowerCase();
+  $("daftar").replaceChildren(...data.filter(d => `${d.nama} ${d.kelas} ${d.mapel}`.toLowerCase().includes(q)).map(d => {
+    const li = document.createElement("li"), hapus = document.createElement("button");
+    li.textContent = `${d.nama}, ${d.kelas}, ${d.mapel}. ` + PH.map(i => `PH${i}: ${d["ph" + i] ?? "-"}`).join(", ") + `. Rata-rata: ${rata(d)} ${predikat(rata(d))}`;
+    hapus.textContent = "Hapus";
+    hapus.onclick = () => { if (confirm("Hapus nilai " + d.nama + "?")) deleteDoc(d.ref).catch(() => $("pesan").textContent = "Gagal menghapus."); };
+    li.append(document.createElement("br"), hapus);
+    return li;
+  }));
+}
+$("cari").oninput = tampil;
+masuk(() => onSnapshot(collection(db, "nilai"), s => {
+  data = s.docs.map(x => ({ ...x.data(), ref: x.ref })).sort((a, b) => a.kelas.localeCompare(b.kelas) || a.nama.localeCompare(b.nama));
+  tampil();
+}, () => $("pesan").textContent = "Data tidak bisa dibaca. Periksa aturan Firestore."));
+$("unduh").onclick = () => {
+  if (!data.length) { $("pesan").textContent = "Belum ada data."; return; }
+  const ws = XLSX.utils.json_to_sheet(data.map(d => ({ Nama: d.nama, Kelas: d.kelas, "Mata pelajaran": d.mapel, ...Object.fromEntries(PH.map(i => ["PH" + i, d["ph" + i] ?? ""])), "Rata-rata": rata(d), Predikat: predikat(rata(d)) })));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Nilai");
+  XLSX.writeFile(wb, "nilai-siswa.xlsx");
+};
+</script>
+</body>
+</html>
