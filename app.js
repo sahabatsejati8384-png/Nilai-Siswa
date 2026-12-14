@@ -14,7 +14,7 @@ export function masuk(setelahMasuk) {
   $("login").onsubmit = async e => {
     e.preventDefault();
     try { await signInWithEmailAndPassword(auth, "guru@nilai.example", $("sandi").value); $("galat").textContent = ""; }
-    catch { $("galat").textContent = "Gagal masuk. Periksa sandi dan internet."; }
+        catch (e) { $("galat").textContent = "Gagal masuk: " + e.code; }
   };
   $("keluar").onclick = async () => { await signOut(auth); location.reload(); };
   onAuthStateChanged(auth, u => {
