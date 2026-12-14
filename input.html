@@ -16,9 +16,11 @@
 </form>
 <div id="isi" hidden>
 <form id="form">
-<input id="nama" placeholder="Nama siswa" required maxlength="80">
-<input id="kelas" placeholder="Kelas" required maxlength="20">
+<input id="kelas" list="kelasList" autocomplete="off" placeholder="Kelas" required maxlength="20">
+<input id="nama" list="namaList" autocomplete="off" placeholder="Nama siswa" required maxlength="80">
 <input id="mapel" placeholder="Mata pelajaran" required maxlength="40">
+<datalist id="kelasList"></datalist>
+<datalist id="namaList"></datalist>
 <div class="tiga" id="ph"></div>
 <button>Simpan nilai</button>
 </form>
@@ -28,6 +30,11 @@
 </main>
 <script type="module">
 import { $, PH, db, doc, setDoc, serverTimestamp, masuk } from "./app.js";
+import { SISWA } from "./siswa.js";
+const opsi = a => a.map(t => { const o = document.createElement("option"); o.value = t; return o; });
+$("kelasList").replaceChildren(...opsi(Object.keys(SISWA)));
+const isiNama = () => $("namaList").replaceChildren(...opsi(SISWA[$("kelas").value.trim()] || []));
+$("kelas").oninput = isiNama;
 $("ph").innerHTML = PH.map(i => `<input id="ph${i}" type="number" min="0" max="100" step="any" placeholder="PH${i}">`).join("");
 masuk(() => {});
 $("form").onsubmit = async e => {

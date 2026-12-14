@@ -22,7 +22,7 @@
 <button id="keluar" type="button">Keluar</button>
 </div>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script type="module">
 import { $, PH, db, collection, onSnapshot, deleteDoc, masuk } from "./app.js";
 let data = [];
@@ -44,12 +44,87 @@ masuk(() => onSnapshot(collection(db, "nilai"), s => {
   data = s.docs.map(x => ({ ...x.data(), ref: x.ref })).sort((a, b) => a.kelas.localeCompare(b.kelas) || a.nama.localeCompare(b.nama));
   tampil();
 }, () => $("pesan").textContent = "Data tidak bisa dibaca. Periksa aturan Firestore."));
-$("unduh").onclick = () => {
+$("unduh").onclick = async () => {
   if (!data.length) { $("pesan").textContent = "Belum ada data."; return; }
-  const ws = XLSX.utils.json_to_sheet(data.map(d => ({ Nama: d.nama, Kelas: d.kelas, "Mata pelajaran": d.mapel, ...Object.fromEntries(PH.map(i => ["PH" + i, d["ph" + i] ?? ""])), "Rata-rata": rata(d), Predikat: predikat(rata(d)) })));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Nilai");
-  XLSX.writeFile(wb, "nilai-siswa.xlsx");
+  if (typeof ExcelJS === "undefined") { $("pesan").textContent = "Pustaka Excel gagal dimuat. Periksa internet lalu muat ulang."; return; }
+  $("pesan").textContent = "Menyiapkan Excel…";
+  try {
+    const HIJAU = "FF1A6B4A", MUDA = "FFE8F3ED", PUTIH = "FFFFFFFF";
+    const g = { style: "thin", color: { argb: "FFB7CFC3" } }, garis = { top: g, left: g, bottom: g, right: g };
+    const warnaPredikat = { A: "FFC6EFCE", B: "FFDDEBF7", C: "FFFFEB9C", D: "FFFFC7CE" };
+    const kolom = [["No", 5], ["Nama", 32], ["Kelas", 20], ["Mata pelajaran", 22], ...PH.map(i => ["PH" + i, 8]), ["Rata-rata", 11], ["Predikat", 10]];
+    const n = kolom.length, awal = 4;
+    const tengah = { horizontal: "center", vertical: "middle" };
+    const tanggal = new Date().toLocaleDateString("id-ID", { dateStyle: "long" });
+    const urut = (a, b) => a.kelas.localeCompare(b.kelas) || (a.mapel || "").localeCompare(b.mapel || "") || a.nama.localeCompare(b.nama);
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "Penyimpanan Nilai";
+
+    const buatSheet = (judul, baris) => {
+      const ws = wb.addWorksheet(judul.replace(/[\\\/*?:\[\]]/g, "-").slice(0, 31), {
+        views: [{ state: "frozen", ySplit: awal }],
+        properties: { tabColor: { argb: HIJAU } },
+        pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 }
+      });
+      ws.columns = kolom.map(([, w]) => ({ width: w }));
+      ws.mergeCells(1, 1, 1, n);
+      Object.assign(ws.getCell(1, 1), { value: "Rekap Nilai Siswa • " + judul, font: { bold: true, size: 16, color: { argb: HIJAU } }, alignment: { vertical: "middle" } });
+      ws.getRow(1).height = 30;
+      ws.mergeCells(2, 1, 2, n);
+      Object.assign(ws.getCell(2, 1), { value: `Diunduh ${tanggal} • ${baris.length} data`, font: { italic: true, size: 10, color: { argb: "FF5F7A6C" } } });
+      ws.getRow(3).height = 6;
+
+      const h = ws.getRow(awal);
+      h.height = 26;
+      kolom.forEach(([nama], i) => {
+        const c = h.getCell(i + 1);
+        c.value = nama;
+        c.font = { bold: true, color: { argb: PUTIH } };
+        c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: HIJAU } };
+        c.alignment = tengah;
+        c.border = garis;
+      });
+
+      baris.forEach((d, k) => {
+        const r = awal + 1 + k, row = ws.getRow(r), nilai = rata(d), pred = predikat(nilai);
+        row.height = 20;
+        const isi = [k + 1, d.nama, d.kelas, d.mapel, ...PH.map(i => d["ph" + i] ?? null), null, null];
+        isi.forEach((v, i) => { row.getCell(i + 1).value = v; });
+        row.getCell(n - 1).value = { formula: `IF(COUNT(E${r}:J${r})=0,"",ROUND(AVERAGE(E${r}:J${r}),1))`, result: nilai };
+        row.getCell(n).value = { formula: `IF(K${r}="","",IF(K${r}>=85,"A",IF(K${r}>=75,"B",IF(K${r}>=65,"C","D"))))`, result: pred };
+        for (let i = 1; i <= n; i++) {
+          const c = row.getCell(i);
+          c.border = garis;
+          c.alignment = i >= 2 && i <= 4 ? { vertical: "middle", horizontal: "left", indent: 1 } : tengah;
+          if (k % 2) c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: MUDA } };
+          if (i > 4 && i < n - 1) c.numFmt = "0.##";
+        }
+        row.getCell(n - 1).numFmt = "0.0";
+        row.getCell(n - 1).font = { bold: true };
+        const p = row.getCell(n);
+        p.font = { bold: true };
+        if (warnaPredikat[pred]) p.fill = { type: "pattern", pattern: "solid", fgColor: { argb: warnaPredikat[pred] } };
+      });
+      ws.autoFilter = { from: { row: awal, column: 1 }, to: { row: awal + baris.length, column: n } };
+    };
+
+    const semua = [...data].sort(urut);
+    buatSheet("Semua Kelas", semua);
+    const perKelas = new Map();
+    semua.forEach(d => perKelas.set(d.kelas, [...(perKelas.get(d.kelas) || []), d]));
+    perKelas.forEach((baris, kelas) => buatSheet(kelas, baris));
+
+    const buf = await wb.xlsx.writeBuffer();
+    const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "nilai-siswa-" + new Date().toISOString().slice(0, 10) + ".xlsx";
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    $("pesan").textContent = "Excel berhasil diunduh.";
+  } catch (e) { $("pesan").textContent = "Gagal membuat Excel: " + e.message; }
 };
 </script>
 </body>
